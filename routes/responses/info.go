@@ -113,8 +113,12 @@ func InfoJSON(ex *ex.Exchange) (*Info, error) {
 			}
 		}
 
-		for name, valueInfo := range allFileData.Value {
-			form[name] = valueInfo[0]
+		for name, values := range allFileData.Value {
+			if len(values) > 1 {
+				form[name] = values
+			} else if len(values) == 1 {
+				form[name] = values[0]
+			}
 		}
 
 	} else {

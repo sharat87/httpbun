@@ -1,6 +1,9 @@
 package api_tests
 
 import (
+	"bytes"
+	"fmt"
+	"mime/multipart"
 	"net/http"
 	"strings"
 	"testing"
@@ -231,4 +234,46 @@ func TestMethodPostWithFormBody(t *testing.T) {
 		"origin": "127.0.0.1",
 		"url": "http://httpbun.test/post"
 	}`, body)
+}
+
+func TestMethodPostWithMultipartFormBody(t *testing.T) {
+	s := assert.New(t)
+
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	s.NoError(w.SetBoundary("testboundary"))
+	s.NoError(w.WriteField("answer", "42"))
+	s.NoError(w.WriteField("tags", "a"))
+	s.NoError(w.WriteField("tags", "b"))
+	s.NoError(w.Close())
+
+	resp, body := ExecRequest(t, R{
+		Method: http.MethodPost,
+		Path:   "post",
+		Body:   buf.String(),
+		Headers: map[string][]string{
+			"Content-Type": {w.FormDataContentType()},
+		},
+	})
+	s.Equal(http.StatusOK, resp.StatusCode)
+	s.Equal(c.ApplicationJSON, resp.Header.Get(c.ContentType))
+	s.JSONEq(fmt.Sprintf(`{
+		"method": "POST",
+		"args": {},
+		"headers": {
+			"Accept-Encoding": "gzip",
+			"Host": "httpbun.test",
+			"Content-Length": "%d",
+			"Content-Type": "multipart/form-data; boundary=testboundary"
+		},
+		"form": {
+			"answer": "42",
+			"tags": ["a", "b"]
+		},
+		"data": "",
+		"json": null,
+		"files": {},
+		"origin": "127.0.0.1",
+		"url": "http://httpbun.test/post"
+	}`, buf.Len()), body)
 }
